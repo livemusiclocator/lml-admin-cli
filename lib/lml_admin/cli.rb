@@ -211,6 +211,7 @@ module LmlAdmin
         lml gigs list    [--venue-id ID] [--date-from DATE] [--date-to DATE] [--page N] [--json]
         lml gigs show    <id> [--json]
         lml gigs clipper [--venue-id ID] [--date-from DATE] [--date-to DATE]
+        lml tourism_regions list [--page N] [--json]
 
       Examples:
         lml venues list --q tote
@@ -220,6 +221,9 @@ module LmlAdmin
         lml acts create --name "Cash Savage" --country Australia --genres "blues,country"
         lml acts update 0a1b2c3d-... --instagram https://www.instagram.com/cashsavage
         lml acts update 0a1b2c3d-... --unset instagram
+
+        lml tourism_regions list
+        lml venues update 0a1b2c3d-... --tourism-region-id 9f8e7d6c-...
 
         lml gigs list --venue-id 0a1b2c3d-...
         lml gigs list --venue-id 0a1b2c3d-... --date-to 2026-12-31 --per-page 100 --json

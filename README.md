@@ -82,6 +82,7 @@ lml <venues|acts> update <id> [--field value ...] [--unset FIELD] [--json]
 lml gigs list    [--venue-id ID] [--date-from DATE] [--date-to DATE] [--page N] [--json]
 lml gigs show    <id> [--json]
 lml gigs clipper [--venue-id ID] [--date-from DATE] [--date-to DATE]
+lml tourism_regions list [--page N] [--json]
 lml uploads create --file PATH [--venue-id ID] [--source NAME] [--json]
 lml uploads list   [--source NAME] [--page N] [--per-page N] [--json]
 lml uploads show   <id> [--json]
@@ -110,6 +111,10 @@ lml acts update 3c2b1a09-... --instagram https://www.instagram.com/cashsavage
 
 # clear a field
 lml acts update 3c2b1a09-... --unset instagram
+
+# put a venue in a tourism region - list them to find the id
+lml tourism_regions list
+lml venues update 9f8e7d6c-... --tourism-region-id 5e4d3c2b-...
 
 # pipe it somewhere
 lml venues list --per-page 100 --json | jq -r '.records[] | [.id, .name] | @tsv'
@@ -244,6 +249,7 @@ Base URL `https://api.lml.live`. Everything below needs
 | GET | `/v1/admin/acts/:id` |
 | POST | `/v1/admin/acts` |
 | PATCH | `/v1/admin/acts/:id` |
+| GET | `/v1/admin/tourism_regions` `?page=&per_page=` |
 | GET | `/v1/admin/uploads` `?source=&page=&per_page=` |
 | GET | `/v1/admin/uploads/:id` |
 | POST | `/v1/admin/uploads` |

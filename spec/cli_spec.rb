@@ -172,6 +172,29 @@ describe LmlAdmin::CLI do
     end
   end
 
+  describe "listing tourism regions" do
+    it "prints each region with the id a venue is set to" do
+      stub_request(:get, "https://api.example.test/v1/admin/tourism_regions")
+        .to_return(body: {
+          tourism_regions: [{ id: "r1", internal_identifier: "goldfields", name: "Goldfields" }],
+          meta: { page: 1, per_page: 50, total: 1 },
+        }.to_json, headers: { "Content-Type" => "application/json" })
+
+      status, printed = run("tourism_regions", "list")
+
+      expect(status).to eq(0)
+      expect(printed).to include("r1")
+      expect(printed).to include("Goldfields")
+    end
+
+    it "refuses to change one, which the api will not do" do
+      status, printed = run("tourism_regions", "update", "r1", "--name", "Elsewhere")
+
+      expect(status).to eq(2)
+      expect(printed).to include("Expected one of list")
+    end
+  end
+
   describe "gigs clipper" do
     it "prints the clipper text untouched, so it can be redirected to a file" do
       clipper = "---\nname: Andrew Swift\ndate: 2026-09-18\n"
@@ -267,6 +290,29 @@ describe LmlAdmin::CLI do
                            headers: { "Content-Type" => "application/json" })
 
       status, = run("venues", "update", "v1", "--lga", "City of Yarra")
+
+      expect(status).to eq(0)
+      expect(request).to have_been_requested
+    end
+
+    it "sends a venue's tourism region" do
+      request = stub_request(:patch, "https://api.example.test/v1/admin/venues/v1")
+                .with(body: { venue: { tourism_region_id: "r1" } })
+                .to_return(body: { venue: { id: "v1", tourism_region_id: "r1" } }.to_json,
+                           headers: { "Content-Type" => "application/json" })
+
+      status, = run("venues", "update", "v1", "--tourism-region-id", "r1")
+
+      expect(status).to eq(0)
+      expect(request).to have_been_requested
+    end
+
+    it "clears a venue's tourism region" do
+      request = stub_request(:patch, "https://api.example.test/v1/admin/venues/v1")
+                .with(body: { venue: { tourism_region_id: nil } })
+                .to_return(body: { venue: { id: "v1" } }.to_json, headers: { "Content-Type" => "application/json" })
+
+      status, = run("venues", "update", "v1", "--unset", "tourism_region_id")
 
       expect(status).to eq(0)
       expect(request).to have_been_requested

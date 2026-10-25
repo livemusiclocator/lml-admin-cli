@@ -14,7 +14,7 @@ module LmlAdmin
         capacity: :integer, vibe: :string, notes: :string, lga: :string, email: :string,
         phone: :string, postcode: :string, website: :string, location_url: :string,
         facebook_url: :string, instagram_url: :string,
-        latitude: :float, longitude: :float, tags: :list
+        latitude: :float, longitude: :float, tags: :list, tourism_region_id: :string
       }.freeze,
       acts: {
         name: :string, country: :string, location: :string, email: :string,
@@ -27,6 +27,9 @@ module LmlAdmin
       # created by posting clipper content to uploads, which is the only path
       # that knows how to match an entry against a gig we already hold.
       gigs: {}.freeze,
+      # Reference data, seeded on every deploy. Listed only so you can find the
+      # id to give `venues update --tourism-region-id`.
+      tourism_regions: {}.freeze,
     }.freeze
 
     # What each resource will answer to. Anything not listed here is a usage
@@ -36,6 +39,7 @@ module LmlAdmin
       venues: %w[list show create update].freeze,
       acts: %w[list show create update].freeze,
       gigs: %w[list show clipper].freeze,
+      tourism_regions: %w[list].freeze,
     }.freeze
 
     # The filters `list` understands on top of --page and --per-page. Gigs are
@@ -45,6 +49,7 @@ module LmlAdmin
       venues: %i[q].freeze,
       acts: %i[q].freeze,
       gigs: %i[venue_id date_from date_to].freeze,
+      tourism_regions: [].freeze,
     }.freeze
 
     # The columns a `list` prints. Everything is in --json if you want the rest.
@@ -53,6 +58,7 @@ module LmlAdmin
       venues: %i[id name location capacity],
       acts: %i[id name country location],
       gigs: ["date", "start_time", "name", "status", "venue.name", "id"].freeze,
+      tourism_regions: %i[id name internal_identifier],
     }.freeze
 
     NAMES = FIELD_TYPES.keys.map(&:to_s).freeze
