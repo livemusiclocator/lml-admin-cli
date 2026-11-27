@@ -187,6 +187,19 @@ describe LmlAdmin::CLI do
       expect(printed).to include("Goldfields")
     end
 
+    it "answers to a hyphen too, the way every flag is spelled" do
+      stub_request(:get, "https://api.example.test/v1/admin/tourism_regions")
+        .to_return(body: {
+          tourism_regions: [{ id: "r1", internal_identifier: "goldfields", name: "Goldfields" }],
+          meta: { page: 1, per_page: 50, total: 1 },
+        }.to_json, headers: { "Content-Type" => "application/json" })
+
+      status, printed = run("tourism-regions", "list")
+
+      expect(status).to eq(0)
+      expect(printed).to include("Goldfields")
+    end
+
     it "refuses to change one, which the api will not do" do
       status, printed = run("tourism_regions", "update", "r1", "--name", "Elsewhere")
 

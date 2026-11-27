@@ -52,7 +52,8 @@ module LmlAdmin
     private
 
     def dispatch(resource_name, json)
-      resource = Resource.find(resource_name)
+      # Flags are spelled with hyphens, so `tourism-regions` is the natural guess.
+      resource = Resource.find(resource_name.to_s.tr("-", "_"))
       action = @argv.shift
       unless resource.actions.include?(action)
         return usage_error("Expected one of #{resource.actions.join(', ')} after #{resource_name}.")
