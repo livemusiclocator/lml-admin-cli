@@ -59,7 +59,7 @@ module LmlAdmin
         return usage_error("Expected one of #{resource.actions.join(', ')} after #{resource_name}.")
       end
 
-      send(action, resource, output(json: json))
+      send(action.tr("-", "_"), resource, output(json: json))
     end
 
     def list(resource, out)
@@ -84,6 +84,15 @@ module LmlAdmin
     def clipper(resource, out)
       out.raw(client.get_text(resource.clipper_path, parse_list_options(resource)))
       0
+    end
+
+    # Only venues answer to these - see Resource::ACTIONS and VenueBlocks.
+    def export(_resource, out)
+      VenueBlocks.new(self, @argv, out).export
+    end
+
+    def bulk_update(_resource, out)
+      VenueBlocks.new(self, @argv, out).bulk_update
     end
 
     def create(resource, out)
@@ -213,6 +222,8 @@ module LmlAdmin
         lml gigs show    <id> [--json]
         lml gigs clipper [--venue-id ID] [--date-from DATE] [--date-to DATE]
         lml tourism_regions list [--page N] [--json]
+        lml venues export      [--q QUERY] [--location NAME] [--tourism-region-id ID|none] [--page N] [--per-page N]
+        lml venues bulk-update --file PATH [--from-csv]
 
       Examples:
         lml venues list --q tote
@@ -235,6 +246,22 @@ module LmlAdmin
 
       Venue fields:
         #{Resource.find('venues').fields.keys.map { |f| "--#{f.to_s.tr('_', '-')}" }.join(' ')}
+
+      Venue blocks:
+        `venues export` prints venues as `key: value` blocks separated by `---`,
+        and `venues bulk-update` sends blocks back. Its output is the same file
+        with a `result:` line in each block (updated, unchanged, not_found,
+        invalid) and an `error:` line where one failed - fix those and send the
+        whole file again. A key left out is left alone; `key:` with nothing
+        after it clears the field. `tourism_region: Melbourne` takes a name.
+        Merged venue ids are followed to the venue they became.
+
+          lml venues export --tourism-region-id none > regions.txt
+          $EDITOR regions.txt
+          lml venues bulk-update --file regions.txt > results.txt
+
+        --from-csv reads a spreadsheet export instead: an id (or venue_id)
+        column and a column per field. Other columns become comments.
 
       Act fields:
         #{Resource.find('acts').fields.keys.map { |f| "--#{f.to_s.tr('_', '-')}" }.join(' ')}

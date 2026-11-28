@@ -5,9 +5,10 @@ require "json"
 module LmlAdmin
   # Human readable by default, --json when something else is going to read it.
   class Output
-    def initialize(io: $stdout, json: false)
+    def initialize(io: $stdout, json: false, err: $stderr)
       @io = io
       @json = json
+      @err = err
     end
 
     def json?
@@ -46,6 +47,12 @@ module LmlAdmin
     # extra blank line at the end of a file that gets uploaded again is noise.
     def raw(text)
       @io.print text
+    end
+
+    # For a command whose stdout is a file being redirected somewhere: anything
+    # said about it goes to stderr, so it does not end up inside the file.
+    def note(message)
+      @err.puts message
     end
 
     private

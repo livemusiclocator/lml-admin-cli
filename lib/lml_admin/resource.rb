@@ -36,7 +36,7 @@ module LmlAdmin
     # error before a request is made, so `lml gigs update` cannot get as far as
     # a confusing 404.
     ACTIONS = {
-      venues: %w[list show create update].freeze,
+      venues: %w[list show create update export bulk-update].freeze,
       acts: %w[list show create update].freeze,
       gigs: %w[list show clipper].freeze,
       tourism_regions: %w[list].freeze,

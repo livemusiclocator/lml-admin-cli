@@ -83,6 +83,8 @@ lml gigs list    [--venue-id ID] [--date-from DATE] [--date-to DATE] [--page N] 
 lml gigs show    <id> [--json]
 lml gigs clipper [--venue-id ID] [--date-from DATE] [--date-to DATE]
 lml tourism_regions list [--page N] [--json]
+lml venues export      [--q QUERY] [--location NAME] [--tourism-region-id ID|none] [--page N] [--per-page N]
+lml venues bulk-update --file PATH [--from-csv]
 lml uploads create --file PATH [--venue-id ID] [--source NAME] [--json]
 lml uploads list   [--source NAME] [--page N] [--per-page N] [--json]
 lml uploads show   <id> [--json]
@@ -122,6 +124,66 @@ lml venues list --per-page 100 --json | jq -r '.records[] | [.id, .name] | @tsv'
 
 Comma separated values become JSON arrays (`--tags`, `--genres`). `--capacity`
 becomes a number, `--latitude` and `--longitude` become floats.
+
+## Changing many venues at once
+
+`lml venues update` is one request per venue, which is fine for one and slow for
+two thousand. `lml venues export` and `lml venues bulk-update` do the same job
+a file at a time, in the block format clipper uses for gigs:
+
+```
+---
+id: 20e19102-ede4-4899-8d01-60942591d421
+name: 12 Bar Belgrave
+lga: Yarra Ranges Shire
+tourism_region: Yarra Valley & Dandenong Ranges
+---
+id: cb3b275c-a24b-458d-b2ff-4501668b603b
+name: 170 Russell
+capacity: 1100
+```
+
+```sh
+# every venue still without a tourism region
+lml venues export --tourism-region-id none > regions.txt
+$EDITOR regions.txt
+lml venues bulk-update --file regions.txt > results.txt
+```
+
+What comes back is **the same file**, each block given a `result:` line —
+`updated`, `unchanged`, `not_found` or `invalid` — and an `error:` line saying
+why when it failed. A count of each result goes to stderr, and the exit status
+is 1 if anything failed. Fix the failures in `results.txt` and send the whole
+thing again: the result lines are ignored on the way in, and the blocks that
+already worked come back `unchanged`.
+
+- **A key left out leaves that field alone.** `key:` with nothing after it
+  clears it. Export only writes fields that have a value, so an untouched export
+  sends back as no change at all.
+- **Every block is tried.** Unlike a clipper upload, one bad venue does not stop
+  the rest, and each venue is saved on its own.
+- **Every block needs an `id:`.** Bulk update never creates a venue.
+- **Merged venues are followed.** A block with the id of a venue that was merged
+  away updates the venue it became, and comes back under that id with a
+  `merged_from:` line.
+- **`tourism_region:` takes a name** (or internal identifier); `tourism_region_id:`
+  takes an id. Tags are `tags: band room | late`. `notes:` and `vibe:` can be
+  repeated, one line each, for text that runs to several lines.
+- **Lines starting `#` are comments.**
+- **Export is paginated** like every other listing, 100 venues a page at most,
+  so a leaked token cannot take every venue at once. Without `--page` the CLI
+  walks every page and prints them as one file; `--page N` gets just that one.
+- The API takes 500 venues per request. Bigger files are sent in batches and
+  the answers joined back into one file.
+
+`--from-csv` reads a spreadsheet export instead — an `id` (or `venue_id`)
+column and a column per field. Columns that are not fields become comments, so
+a `venue_name` column still tells the rows apart in the results, and a
+`tourism_region_id` column holding names is read as names.
+
+```sh
+lml venues bulk-update --file venues_tourism_regions.csv --from-csv > results.txt
+```
 
 ## Reading a venue's gigs
 
@@ -227,7 +289,7 @@ lml uploads show 3c2b1a09-... --json | jq '.gigs[].name'
 | Status | Meaning |
 | --- | --- |
 | 0 | fine |
-| 1 | the API rejected the request (validation, not found) |
+| 1 | the API rejected the request (validation, not found), or a `bulk-update` block failed |
 | 2 | bad usage, or no token configured — nothing was sent |
 | 3 | the token was refused (401 or 403) |
 
@@ -245,6 +307,8 @@ Base URL `https://api.lml.live`. Everything below needs
 | GET | `/v1/admin/venues/:id` |
 | POST | `/v1/admin/venues` |
 | PATCH | `/v1/admin/venues/:id` |
+| GET | `/v1/admin/venues/export` `?q=&location=&tourism_region_id=&page=&per_page=` (text, total in `X-Total-Count`) |
+| POST | `/v1/admin/venues/bulk_update` (text in, text out) |
 | GET | `/v1/admin/acts` `?q=&page=&per_page=` |
 | GET | `/v1/admin/acts/:id` |
 | POST | `/v1/admin/acts` |
