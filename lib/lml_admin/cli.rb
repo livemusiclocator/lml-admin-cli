@@ -86,13 +86,15 @@ module LmlAdmin
       0
     end
 
-    # Only venues answer to these - see Resource::ACTIONS and VenueBlocks.
+    # Only venues export - see Resource::ACTIONS and VenueBlocks.
     def export(_resource, out)
       VenueBlocks.new(self, @argv, out).export
     end
 
-    def bulk_update(_resource, out)
-      VenueBlocks.new(self, @argv, out).bulk_update
+    # Venues and gigs - see VenueBlocks and GigBlocks.
+    def bulk_update(resource, out)
+      command = resource.plural == "gigs" ? GigBlocks : VenueBlocks
+      command.new(self, @argv, out).bulk_update
     end
 
     def create(resource, out)
@@ -221,6 +223,7 @@ module LmlAdmin
         lml gigs list    [--venue-id ID] [--date-from DATE] [--date-to DATE] [--page N] [--json]
         lml gigs show    <id> [--json]
         lml gigs clipper [--venue-id ID] [--date-from DATE] [--date-to DATE]
+        lml gigs bulk-update --file PATH [--venue-id ID] [--source NAME]
         lml tourism_regions list [--page N] [--json]
         lml venues export      [--q QUERY] [--location NAME] [--tourism-region-id ID|none] [--page N] [--per-page N]
         lml venues bulk-update --file PATH [--from-csv]
@@ -267,8 +270,17 @@ module LmlAdmin
         #{Resource.find('acts').fields.keys.map { |f| "--#{f.to_s.tr('_', '-')}" }.join(' ')}
 
       Gigs:
-        Read only. Gigs are written by posting clipper content to uploads, which
-        is the only path that matches an entry against a gig already held.
+        Gigs are written as clipper, never one at a time. `gigs bulk-update`
+        sends a file and prints it back with a `result:` line in each entry
+        (created, updated, deleted, not_found, invalid), an `error:` line where
+        one failed, and the `id:` of each new gig. Nothing is kept on the
+        server - the output is the file to keep and send next time. A count of
+        each result goes to stderr; the exit status is 1 if any entry failed.
+        `uploads create` still makes a kept upload, as the backstage form does.
+
+          lml gigs clipper --venue-id 0a1b2c3d-... > vine.clipper
+          $EDITOR vine.clipper
+          lml gigs bulk-update --file vine.clipper --venue-id 0a1b2c3d-... > vine.clipper.new
 
         A listing is upcoming by default; pass --date-from to reach back. Dates
         are YYYY-MM-DD and are checked strictly, because a silently misread date

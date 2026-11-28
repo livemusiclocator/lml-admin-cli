@@ -82,6 +82,7 @@ lml <venues|acts> update <id> [--field value ...] [--unset FIELD] [--json]
 lml gigs list    [--venue-id ID] [--date-from DATE] [--date-to DATE] [--page N] [--json]
 lml gigs show    <id> [--json]
 lml gigs clipper [--venue-id ID] [--date-from DATE] [--date-to DATE]
+lml gigs bulk-update --file PATH [--venue-id ID] [--source NAME]
 lml tourism_regions list [--page N] [--json]
 lml venues export      [--q QUERY] [--location NAME] [--tourism-region-id ID|none] [--page N] [--per-page N]
 lml venues bulk-update --file PATH [--from-csv]
@@ -222,12 +223,52 @@ what comes out goes straight back in:
 ```sh
 lml gigs clipper --venue-id 9f8e7d6c-... > vine.clipper
 $EDITOR vine.clipper
-lml uploads create --file vine.clipper --venue-id 9f8e7d6c-...
+lml gigs bulk-update --file vine.clipper --venue-id 9f8e7d6c-... > vine.results
 ```
 
 Entries keep their `id:` line, so an edited entry updates that gig rather than
 creating a second one. `clipper` is not paginated — half a clipper file is not a
 clipper file.
+
+## Sending gigs without keeping an upload
+
+`lml gigs bulk-update` sends a clipper file to `/v1/admin/gigs/bulk_update`,
+which keeps nothing and answers with **the same file**, every entry given a
+`result:` line — `created`, `updated`, `deleted`, `not_found` or `invalid` —
+and an `error:` line saying why when it failed:
+
+```
+---
+id: 1a2b3c4d-...
+name: Sniffers Live
+date: 2026-09-01
+time: 20:00
+result: created
+---
+name: Quiet Tuesday
+date: someday
+result: invalid
+error: 'someday' is not a valid date
+```
+
+- **Every entry is tried.** An upload stops at the first bad entry; this does
+  not, and each entry is saved on its own.
+- **New gigs come back with their `id:`.** The answer is the file to keep and
+  send next time, so a gig renamed in backstage review since is updated rather
+  than added again. An entry with `weeks:` lists its gigs in a `gig_ids:` line.
+- **Fix the failures and send the whole answer again.** The result lines are
+  ignored on the way in, entries that worked come back `updated`, and deleting a
+  gig that is already gone comes back `deleted`.
+- **Who sent it is kept on each gig**, so they land in your backstage review
+  queue just as an upload's do.
+- A count of each result goes to stderr, and the exit status is 1 if any entry
+  failed. The API takes 100 entries per request; bigger files go in batches.
+
+`--venue-id` is the venue for entries without a `venue_id:` line, and
+`--source` (default `cli`) goes on every gig.
+
+`lml uploads create` still makes a kept upload, the same as the backstage upload
+form — use it where you want the upload history.
 
 ## Uploading gigs from a file
 
@@ -289,7 +330,7 @@ lml uploads show 3c2b1a09-... --json | jq '.gigs[].name'
 | Status | Meaning |
 | --- | --- |
 | 0 | fine |
-| 1 | the API rejected the request (validation, not found), or a `bulk-update` block failed |
+| 1 | the API rejected the request (validation, not found), or a `bulk-update` entry failed |
 | 2 | bad usage, or no token configured — nothing was sent |
 | 3 | the token was refused (401 or 403) |
 
@@ -317,6 +358,7 @@ Base URL `https://api.lml.live`. Everything below needs
 | GET | `/v1/admin/uploads` `?source=&page=&per_page=` |
 | GET | `/v1/admin/uploads/:id` |
 | POST | `/v1/admin/uploads` |
+| POST | `/v1/admin/gigs/bulk_update` `?venue_id=&source=` (clipper text in, text out) |
 
 Collections are wrapped, and always paginated — `per_page` defaults to 50 and is
 capped at 100:

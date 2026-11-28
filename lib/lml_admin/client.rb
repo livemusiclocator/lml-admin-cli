@@ -59,8 +59,12 @@ module LmlAdmin
 
     # Plain text both ways - /v1/admin/venues/bulk_update reads venue blocks and
     # answers with them, so there is no JSON to wrap the file in or unwrap.
-    def post_text(path, text)
-      request = Net::HTTP::Post.new(uri_for(path))
+    # `params` go in the query string, since the body is the file.
+    def post_text(path, text, params = {})
+      uri = uri_for(path)
+      present = params.reject { |_, value| value.nil? || value.to_s.empty? }
+      uri.query = URI.encode_www_form(present) if present.any?
+      request = Net::HTTP::Post.new(uri)
       request["Content-Type"] = "text/plain; charset=utf-8"
       request.body = text
       send_request(request, raw: true)

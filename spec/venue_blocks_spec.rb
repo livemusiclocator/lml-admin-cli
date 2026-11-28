@@ -26,7 +26,7 @@ describe LmlAdmin::VenueBlocks do
   def stub_bulk_update(result: "updated")
     stub_request(:post, "https://api.example.test/v1/admin/venues/bulk_update")
       .to_return do |request|
-        answered = described_class.split(request.body).map do |block|
+        answered = LmlAdmin::BlockFile.split(request.body).map do |block|
           block.match?(/^id:/) ? "#{block.chomp}\nresult: #{result}\n" : block
         end
         { body: answered.join, headers: { "Content-Type" => "text/plain" } }

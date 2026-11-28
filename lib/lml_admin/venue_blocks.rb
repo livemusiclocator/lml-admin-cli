@@ -20,7 +20,6 @@ module LmlAdmin
     # The most the API returns in one page of export.
     PAGE_SIZE = 100
 
-    FAILED = %w[invalid not_found].freeze
     UUID = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/
 
     def initialize(cli, argv, out)
@@ -47,20 +46,14 @@ module LmlAdmin
       options = parse_bulk_update_options
       return usage_error("Which file? Pass --file PATH, or --file - to read stdin.") if options[:file].nil?
 
-      content = read(options[:file])
+      content = BlockFile.read(options[:file])
       content = self.class.from_csv(content) if options[:csv]
-      blocks = self.class.split(content)
-      return usage_error("There are no venues in #{options[:file]}.") if blocks.none? { |block| venue?(block) }
+      if BlockFile.split(content).none? { |block| BlockFile.entry?(block) }
+        return usage_error("There are no venues in #{options[:file]}.")
+      end
 
-      answered = batches(blocks).map { |batch| @cli.client.post_text(BULK_UPDATE_PATH, batch.join) }.join
-      @out.raw(answered)
-      summarise(answered)
-    end
-
-    # Blocks start at a `---` line. Anything before the first one is a block too,
-    # so a single venue does not need a separator.
-    def self.split(content)
-      content.lines.slice_before(/\A---/).map(&:join)
+      BlockFile.new(client: @cli.client, out: @out, path: BULK_UPDATE_PATH, batch_size: BATCH_SIZE)
+               .deliver(content)
     end
 
     # A spreadsheet export into blocks: an `id` (or `venue_id`) column, and a
@@ -122,42 +115,6 @@ module LmlAdmin
         parser.on("--from-csv") { options[:csv] = true }
       end.parse!(@argv)
       options
-    end
-
-    # `-` means stdin, so a file can be piped in.
-    def read(path)
-      path == "-" ? $stdin.read : File.read(path)
-    end
-
-    def venue?(block)
-      block.lines.any? do |line|
-        text = line.strip
-        !(text.empty? || text.start_with?("#") || text.start_with?("---"))
-      end
-    end
-
-    # Blank and comment-only blocks ride along with the venues beside them, so
-    # the joined answer keeps every line of the file in its place.
-    def batches(blocks)
-      batches = [[]]
-      count = 0
-      blocks.each do |block|
-        if venue?(block)
-          if count == BATCH_SIZE
-            batches << []
-            count = 0
-          end
-          count += 1
-        end
-        batches.last << block
-      end
-      batches
-    end
-
-    def summarise(answered)
-      results = answered.scan(/^result:\s*(\S+)/).flatten.tally
-      @out.note(results.sort.map { |result, count| "#{result}: #{count}" }.join(", "))
-      (results.keys & FAILED).any? ? 1 : 0
     end
 
     def usage_error(message)

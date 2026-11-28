@@ -38,7 +38,7 @@ module LmlAdmin
     ACTIONS = {
       venues: %w[list show create update export bulk-update].freeze,
       acts: %w[list show create update].freeze,
-      gigs: %w[list show clipper].freeze,
+      gigs: %w[list show clipper bulk-update].freeze,
       tourism_regions: %w[list].freeze,
     }.freeze
 
